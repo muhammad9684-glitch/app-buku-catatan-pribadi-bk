@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profiles for guidance counselors and administrators",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Unique user ID matching Auth UID"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the counselor"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "GURU_BK"],
+          "description": "System access role"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional profile photo URL"
+        }
+      },
+      "required": ["uid", "email", "name", "role"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student details managed in BK system",
+      "type": "object",
+      "properties": {
+        "nisn": {
+          "type": "string",
+          "description": "10-digit National Student Identification Number"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "FullName of the student"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Laki-laki", "Perempuan"]
+        },
+        "className": {
+          "type": "string",
+          "description": "Class name, e.g. IX-A"
+        },
+        "address": {
+          "type": "string",
+          "description": "Home address"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Parent or student contact number"
+        },
+        "parentName": {
+          "type": "string",
+          "description": "Father or mother/guardian name"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Aktif", "Alumni", "Keluar"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nisn", "fullName", "gender", "className", "address", "phone", "parentName", "status"]
+    },
+    "CounselingSession": {
+      "title": "Counseling Session",
+      "description": "Logs and records of guidance counseling sessions",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "description": "Reference ID to student document"
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Student full name at the time of session"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Pribadi", "Sosial", "Belajar", "Karir"],
+          "description": "Category of counseling session"
+        },
+        "problems": {
+          "type": "string",
+          "description": "Issues discussed during session"
+        },
+        "solutions": {
+          "type": "string",
+          "description": "Proposed action or solutions"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Direncana", "Sedang Berjalan", "Selesai"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "counselorId": {
+          "type": "string",
+          "description": "Reference ID to counselor user"
+        }
+      },
+      "required": ["studentId", "studentName", "date", "type", "problems", "solutions", "status", "counselorId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Lookup table for active counselors and admins"
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Main students registry"
+    },
+    "/counseling_sessions/{sessionId}": {
+      "schema": "CounselingSession",
+      "description": "Store for every counseling activity"
+    }
+  }
+}

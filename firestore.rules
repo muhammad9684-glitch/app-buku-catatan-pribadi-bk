@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- REUSABLE SECURITY PRIMITIVES ---
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Only allow verified school emails (representing formal institution registration)
+    function isEmailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    // Role verification (ADMIN or GURU_BK)
+    // To prevent resource loops, we inspect the user profiles directly
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isStaff() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserData().role in ['ADMIN', 'GURU_BK']
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserData().role == 'ADMIN'
+      );
+    }
+
+    // --- COLLECTION MATCH RULES ---
+
+    // 1. User Profiles
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (
+        // Block user from elevating their own roles
+        request.resource.data.role == resource.data.role
+      ) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'role']) &&
+             data.keys().size() <= 5 &&
+             data.uid is string && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.role in ['ADMIN', 'GURU_BK'];
+    }
+
+    // 2. Student Registry Collection
+    match /students/{studentId} {
+      allow read: if isSignedIn();
+      // Only staff can add or edit students
+      allow create: if isStaff() && isValidId(studentId) && isValidStudent(request.resource.data);
+      allow update: if isStaff() && isValidStudent(request.resource.data) && (
+        // Ensure immutability of key parameters
+        request.resource.data.nisn == resource.data.nisn &&
+        request.resource.data.createdAt == resource.data.createdAt
+      );
+      // Soft deletion or hard deletion is filtered by staff
+      allow delete: if isStaff();
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['nisn', 'fullName', 'gender', 'className', 'address', 'phone', 'parentName', 'status', 'createdAt']) &&
+             data.keys().size() == 9 &&
+             data.nisn is string && data.nisn.size() == 10 &&
+             data.fullName is string && data.fullName.size() <= 150 &&
+             data.gender in ['Laki-laki', 'Perempuan'] &&
+             data.className is string && data.className.size() <= 20 &&
+             data.address is string && data.address.size() <= 500 &&
+             data.phone is string && data.phone.size() <= 25 &&
+             data.parentName is string && data.parentName.size() <= 150 &&
+             data.status in ['Aktif', 'Alumni', 'Keluar'] &&
+             data.createdAt is string;
+    }
+
+    // 3. Counseling Records Collection
+    match /counseling_sessions/{sessionId} {
+      allow read: if isSignedIn();
+      allow create: if isStaff() && isValidId(sessionId) && isValidSession(request.resource.data);
+      allow update: if isStaff() && isValidSession(request.resource.data) && (
+        // Immutables
+        request.resource.data.studentId == resource.data.studentId &&
+        request.resource.data.createdAt == resource.data.createdAt
+      );
+      allow delete: if isStaff();
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll(['studentId', 'studentName', 'className', 'date', 'type', 'problems', 'solutions', 'status', 'counselorId', 'counselorName', 'createdAt']) &&
+             data.keys().size() == 11 &&
+             data.studentId is string && data.studentId.size() <= 128 &&
+             data.studentName is string && data.studentName.size() <= 150 &&
+             data.className is string && data.className.size() <= 20 &&
+             data.date is string && data.date.size() == 10 &&
+             data.type in ['Pribadi', 'Sosial', 'Belajar', 'Karir'] &&
+             data.problems is string && data.problems.size() <= 5000 &&
+             data.solutions is string && data.solutions.size() <= 5000 &&
+             data.status in ['Direncana', 'Sedang Berjalan', 'Selesai'] &&
+             data.counselorId is string && data.counselorId.size() <= 128 &&
+             data.counselorName is string && data.counselorName.size() <= 150 &&
+             data.createdAt is string;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "E-BK Sekolah",
+  "description": "Sistem Elektronik Bimbingan & Konseling Sekolah untuk mencatat data siswa, bimbingan emosional, akademis, pergaulan, dan minat bakat terpadu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
